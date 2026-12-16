@@ -1,12 +1,28 @@
 # newsdesk-de
 
-> ⚠️ **Work in progress.** Training and evaluation are done; publishing the model on the
-> Hugging Face Hub and the live demo are still being built.
+Classifies German news articles into 9 newspaper sections
+(Sport, Wirtschaft, Inland, International, Kultur, Wissenschaft, Web, Etat, Panorama)
+with a fine-tuned DistilBERT model.
 
-Classifies German news articles into newspaper sections — Sport, Wirtschaft, Inland,
-Kultur and more — with a fine-tuned German transformer model.
+**[Try the live demo](https://samuelhoferdev.github.io/newsdesk-de/)** ·
+**[Model on Hugging Face](https://huggingface.co/samuelHoferDev/newsdesk-de)**
 
-**89.7% accuracy** on 1,028 unseen articles, 2.6 points above a strong TF-IDF baseline.
+| | Accuracy | Macro F1 |
+|---|---|---|
+| DistilBERT (this model) | **89.7 %** | **89.6 %** |
+| TF-IDF + Logistic Regression baseline | 87.1 % | 87.6 % |
+
+*Held-out test set of 10kGNAD (1,028 articles), evaluated once.*
+
+## Live demo
+
+The [demo](https://samuelhoferdev.github.io/newsdesk-de/) runs **entirely in your browser**:
+the model was exported to ONNX, quantized to 8 bit (~70 MB) and is loaded with
+[transformers.js](https://huggingface.co/docs/transformers.js). No server is involved,
+so the text you paste never leaves your computer. The page itself is
+[`docs/index.html`](docs/index.html), served by GitHub Pages.
+
+For a local Python demo with Gradio: `pip install gradio` and `python app.py`.
 
 ## What it does
 
