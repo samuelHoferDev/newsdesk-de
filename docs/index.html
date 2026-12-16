@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>newsdesk-de · German news section classifier</title>
+  <meta name="description" content="Paste a German news article and see which newspaper section it belongs to. Runs entirely in your browser.">
+  <style>
+    :root {
+      --ink: #1b1b1b;
+      --muted: #5d5d5d;
+      --rule: #d9d4cf;
+      --paper: #ffffff;
+      --salmon: #f3d3c6;      /* a nod to the pink newsprint of Austrian broadsheets */
+      --salmon-ink: #8a3b22;
+      --focus: #1f5fbf;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font: 17px/1.55 Georgia, "Iowan Old Style", "Times New Roman", serif;
+    }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 56px; }
+    header { border-bottom: 3px double var(--ink); padding-bottom: 14px; margin-bottom: 24px; }
+    h1 { font-size: 2.6rem; line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.02em; }
+    .lede { margin: 0; color: var(--muted); max-width: 60ch; }
+    label { display: block; font: 600 0.85rem/1.2 system-ui, sans-serif; margin-bottom: 6px; }
+    textarea {
+      width: 100%; min-height: 190px; padding: 12px 14px; resize: vertical;
+      font: inherit; color: inherit; background: #fff;
+      border: 1px solid var(--rule); border-radius: 4px;
+    }
+    textarea:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0 8px; }
+    button {
+      font: 600 0.95rem/1 system-ui, sans-serif; cursor: pointer;
+      border: 1px solid var(--ink); border-radius: 4px; padding: 10px 16px;
+      background: var(--ink); color: #fff;
+    }
+    button.secondary { background: #fff; color: var(--ink); border-color: var(--rule); font-weight: 500; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+    .examples button { font-size: 0.8rem; padding: 6px 10px; }
+    .hint { font: 0.8rem/1.4 system-ui, sans-serif; color: var(--muted); margin: 14px 0 0; }
+    #status { font: 0.85rem/1.4 system-ui, sans-serif; color: var(--muted); min-height: 1.4em; margin: 18px 0 6px; }
+    #result { margin-top: 8px; }
+    .verdict { font-size: 1.7rem; margin: 0 0 14px; }
+    .verdict span { color: var(--muted); font-size: 1rem; }
+    .bars { list-style: none; margin: 0; padding: 0; font: 0.9rem/1.2 system-ui, sans-serif; }
+    .bars li { display: grid; grid-template-columns: 7.5rem 1fr 3.2rem; gap: 10px; align-items: center; padding: 4px 0; }
+    .track { height: 12px; background: #f4f1ee; border-radius: 2px; overflow: hidden; }
+    .fill { display: block; height: 100%; width: 0; background: #b9b2ab; }
+    .bars li:first-child .fill { background: var(--salmon-ink); }
+    .bars li:first-child { font-weight: 600; }
+    .pct { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--rule);
+             font: 0.8rem/1.5 system-ui, sans-serif; color: var(--muted); }
+    footer a { color: inherit; }
+    .note { background: var(--salmon); color: var(--salmon-ink); padding: 2px 6px; border-radius: 3px; }
+    @media (max-width: 520px) { h1 { font-size: 2rem; } .bars li { grid-template-columns: 6.2rem 1fr 2.8rem; } }
+    @media (prefers-reduced-motion: no-preference) { .fill { transition: width 0.4s ease-out; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>newsdesk-de</h1>
+    <p class="lede">Paste a German news article and see which newspaper section it belongs to.
+      A fine-tuned DistilBERT model, 89.7% accurate on unseen articles.</p>
+  </header>
+
+  <label for="text">Article (German)</label>
+  <textarea id="text" placeholder="Paste a German news article here …"></textarea>
+
+  <div class="actions">
+    <button id="run" disabled>Loading model …</button>
+    <button id="clear" class="secondary" type="button">Clear</button>
+  </div>
+  <ul class="examples" aria-label="Examples"></ul>
+  <p class="hint">Runs <span class="note">entirely in your browser</span>: your text is never sent anywhere.
+    The first visit downloads the model once (about 70 MB).</p>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="result" aria-live="polite"></section>
+
+  <footer>
+    <a href="https://huggingface.co/samuelHoferDev/newsdesk-de">Model and results</a> ·
+    <a href="https://github.com/samuelHoferDev/newsdesk-de">Code</a> ·
+    Trained on <a href="https://huggingface.co/datasets/community-datasets/gnad10">10kGNAD</a> (CC BY-NC-SA 4.0).
+    Not affiliated with any newspaper.
+  </footer>
+</main>
+
+<script type="module">
+  // transformers.js runs the ONNX version of the model with WebAssembly, in the browser
+  import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
+
+  const MODEL = "samuelHoferDev/newsdesk-de";
+
+  // Short texts written for the demo, not copied from real articles
+  const EXAMPLES = {
+    Sport: "Rapid gewinnt das Wiener Derby gegen die Austria nach einem späten Tor in der Nachspielzeit.",
+    Wirtschaft: "Die Europäische Zentralbank hebt den Leitzins erneut an, die Inflation im Euroraum bleibt hoch.",
+    Inland: "Der Nationalrat beschließt die Pensionserhöhung, die Opposition kritisiert die Finanzierung.",
+    Wissenschaft: "Forscher entdecken einen erdähnlichen Planeten in der habitablen Zone eines nahen Sterns.",
+    Kultur: "Die Salzburger Festspiele eröffnen mit einer umjubelten Neuinszenierung von Mozarts Zauberflöte.",
+    Web: "Ein neues Update des Smartphone-Betriebssystems schließt mehrere kritische Sicherheitslücken.",
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const text = $("text"), run = $("run"), status = $("status"), result = $("result");
+
+  // Example buttons fill the text field
+  const list = document.querySelector(".examples");
+  for (const [topic, sample] of Object.entries(EXAMPLES)) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "secondary"; b.textContent = topic;
+    b.addEventListener("click", () => { text.value = sample; text.focus(); });
+    li.append(b); list.append(li);
+  }
+  $("clear").addEventListener("click", () => { text.value = ""; result.replaceChildren(); status.textContent = ""; text.focus(); });
+
+  // Load the model once; show download progress on the first visit
+  status.textContent = "Downloading the model …";
+  let classifier;
+  try {
+    classifier = await pipeline("text-classification", MODEL, {
+      dtype: "q8",  // the 8-bit model: about 4x smaller to download
+      progress_callback: (p) => {
+        if (p.status === "progress" && p.file.endsWith(".onnx")) {
+          status.textContent = `Downloading the model … ${Math.round(p.progress)}%`;
+        }
+      },
+    });
+    status.textContent = "";
+    run.textContent = "Classify";
+    run.disabled = false;
+  } catch (err) {
+    status.textContent = "The model could not be loaded. Please reload the page.";
+    console.error(err);
+  }
+
+  async function classify() {
+    const input = text.value.trim();
+    if (!input) { status.textContent = "Paste or type a German news text first."; text.focus(); return; }
+    run.disabled = true; status.textContent = "Reading …";
+    // All nine sections, best first; long texts are cut after 512 tokens like in training
+    const scores = await classifier(input, { top_k: null, truncation: true, max_length: 512 });
+    status.textContent = "";
+    render(scores);
+    run.disabled = false;
+  }
+
+  function render(scores) {
+    const top = scores[0];
+    const verdict = document.createElement("p");
+    verdict.className = "verdict";
+    verdict.innerHTML = `${top.label} <span>${(top.score * 100).toFixed(0)}% sure</span>`;
+
+    const bars = document.createElement("ul");
+    bars.className = "bars";
+    for (const { label, score } of scores) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${label}</span>
+        <span class="track"><span class="fill" style="width:0%"></span></span>
+        <span class="pct">${(score * 100).toFixed(1)}%</span>`;
+      bars.append(li);
+      requestAnimationFrame(() => { li.querySelector(".fill").style.width = `${score * 100}%`; });
+    }
+    result.replaceChildren(verdict, bars);
+  }
+
+  run.addEventListener("click", classify);
+  text.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !run.disabled) classify(); });
+</script>
+</body>
+</html>
