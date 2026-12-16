@@ -16,19 +16,19 @@ Kultur and more — with a fine-tuned German transformer model.
   on the same test set, exactly once
 - **Fair metrics:** the sections are imbalanced (Kultur is three times rarer than Panorama),
   so results are reported as accuracy and macro F1, per section and as a confusion matrix
-- **Published model** on the Hugging Face Hub with a model card *(coming soon)*
-- **Live demo** with Gradio on Hugging Face Spaces *(coming soon)*
+- **Published model** on the Hugging Face Hub with a model card _(coming soon)_
+- **Live demo** with Gradio on Hugging Face Spaces _(coming soon)_
 
 ## Results
 
 Models were compared on the validation split; only the chosen model (max length 512) was then
 evaluated on the test split, once.
 
-| Model | Validation accuracy | Validation macro F1 | Test accuracy | Test macro F1 |
-| --- | --- | --- | --- | --- |
-| TF-IDF + logistic regression | 85.5% | 85.0% | 87.1% | 87.6% |
-| DistilBERT, max length 256 | 89.4% | 88.5% | – | – |
-| **DistilBERT, max length 512** | **90.0%** | **89.6%** | **89.7%** | **89.6%** |
+| Model                          | Validation accuracy | Validation macro F1 | Test accuracy | Test macro F1 |
+| ------------------------------ | ------------------- | ------------------- | ------------- | ------------- |
+| TF-IDF + logistic regression   | 85.5%               | 85.0%               | 87.1%         | 87.6%         |
+| DistilBERT, max length 256     | 89.4%               | 88.5%               | –             | –             |
+| **DistilBERT, max length 512** | **90.0%**           | **89.6%**           | **89.7%**     | **89.6%**     |
 
 - **Fine-tuning beats the baseline by 2.6 points** accuracy on the test set. Validation suggested
   a bigger gap (4.5 points); the test set is the honest number.
@@ -45,28 +45,28 @@ The weakest section is Panorama (84%), DER Standard's "miscellaneous" section; i
 argue about too: Wirtschaft vs. Inland (budget and tax policy), International vs. Panorama
 (crime and accidents abroad). The smallest section, Kultur, still reaches 89%.
 
-| Section | Precision | Recall | F1 |
-| --- | --- | --- | --- |
-| Sport | 0.975 | 0.992 | 0.983 |
-| Web | 0.964 | 0.952 | 0.958 |
-| Wissenschaft | 0.869 | 0.930 | 0.898 |
-| Kultur | 0.906 | 0.889 | 0.897 |
-| Wirtschaft | 0.887 | 0.887 | 0.887 |
-| International | 0.897 | 0.861 | 0.878 |
-| Etat | 0.891 | 0.851 | 0.870 |
-| Inland | 0.832 | 0.873 | 0.852 |
-| Panorama | 0.834 | 0.839 | 0.837 |
+| Section       | Precision | Recall | F1    |
+| ------------- | --------- | ------ | ----- |
+| Sport         | 0.975     | 0.992  | 0.983 |
+| Web           | 0.964     | 0.952  | 0.958 |
+| Wissenschaft  | 0.869     | 0.930  | 0.898 |
+| Kultur        | 0.906     | 0.889  | 0.897 |
+| Wirtschaft    | 0.887     | 0.887  | 0.887 |
+| International | 0.897     | 0.861  | 0.878 |
+| Etat          | 0.891     | 0.851  | 0.870 |
+| Inland        | 0.832     | 0.873  | 0.852 |
+| Panorama      | 0.834     | 0.839  | 0.837 |
 
 ## Data
 
 [10k German News Articles (10kGNAD)](https://huggingface.co/datasets/community-datasets/gnad10):
 10,273 articles from DER Standard, each labeled with one section by the paper's moderators.
 
-| Split | Articles |
-| --- | --- |
-| Train | 8,320 |
+| Split      | Articles                                            |
+| ---------- | --------------------------------------------------- |
+| Train      | 8,320                                               |
 | Validation | 925 (10% of the original training data, stratified) |
-| Test | 1,028 (used once, at the end) |
+| Test       | 1,028 (used once, at the end)                       |
 
 Sections: Web · Panorama · International · Wirtschaft · Sport · Inland · Etat · Wissenschaft · Kultur
 
@@ -74,14 +74,14 @@ A typical article is 441 tokens long; 42% are longer than DistilBERT's limit of 
 
 ## Training
 
-| Setting | Value |
-| --- | --- |
-| Base model | `distilbert/distilbert-base-german-cased` (66M parameters) |
-| Epochs | 3, keeping the epoch with the best validation macro F1 |
-| Learning rate | 5e-5, 10% warmup, weight decay 0.01 |
-| Batch size | 16 |
-| Max length | 512 tokens |
-| Hardware | Google Colab, NVIDIA T4, mixed precision (fp16): about 6 minutes |
+| Setting       | Value                                                            |
+| ------------- | ---------------------------------------------------------------- |
+| Base model    | `distilbert/distilbert-base-german-cased` (66M parameters)       |
+| Epochs        | 3, keeping the epoch with the best validation macro F1           |
+| Learning rate | 5e-5, 10% warmup, weight decay 0.01                              |
+| Batch size    | 16                                                               |
+| Max length    | 512 tokens                                                       |
+| Hardware      | Google Colab, NVIDIA T4, mixed precision (fp16): about 6 minutes |
 
 ## Project structure
 
