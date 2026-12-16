@@ -1,50 +1,128 @@
 # newsdesk-de
 
-> ⚠️ **Work in progress.** This project is not finished yet; parts described below are still being built.
+> ⚠️ **Work in progress.** Training and evaluation are done; publishing the model on the
+> Hugging Face Hub and the live demo are still being built.
 
 Classifies German news articles into newspaper sections — Sport, Wirtschaft, Inland,
 Kultur and more — with a fine-tuned German transformer model.
 
-Paste any German news text into the demo and see which section it belongs to,
-with a confidence score for each section.
+**89.7% accuracy** on 1,028 unseen articles, 2.6 points above a strong TF-IDF baseline.
 
 ## What it does
 
 - **Fine-tuned model:** `distilbert-base-german-cased`, trained with Hugging Face Transformers
-  on 10,000 articles from the Austrian newspaper DER Standard
-- **Honest comparison:** measured against a simple TF-IDF + logistic regression baseline
+  on 8,320 articles from the Austrian newspaper DER Standard
+- **Honest comparison:** measured against a TF-IDF + logistic regression baseline, both evaluated
+  on the same test set, exactly once
 - **Fair metrics:** the sections are imbalanced (Kultur is three times rarer than Panorama),
-  so results are reported as accuracy and macro F1, plus a confusion matrix
-- **Published model:** available on the Hugging Face Hub with a model card
-- **Live demo:** a Gradio app on Hugging Face Spaces
+  so results are reported as accuracy and macro F1, per section and as a confusion matrix
+- **Published model** on the Hugging Face Hub with a model card *(coming soon)*
+- **Live demo** with Gradio on Hugging Face Spaces *(coming soon)*
 
-## Sections
+## Results
 
-Web · Panorama · International · Wirtschaft · Sport · Inland · Etat · Wissenschaft · Kultur
+Models were compared on the validation split; only the chosen model (max length 512) was then
+evaluated on the test split, once.
+
+| Model | Validation accuracy | Validation macro F1 | Test accuracy | Test macro F1 |
+| --- | --- | --- | --- | --- |
+| TF-IDF + logistic regression | 85.5% | 85.0% | 87.1% | 87.6% |
+| DistilBERT, max length 256 | 89.4% | 88.5% | – | – |
+| **DistilBERT, max length 512** | **90.0%** | **89.6%** | **89.7%** | **89.6%** |
+
+- **Fine-tuning beats the baseline by 2.6 points** accuracy on the test set. Validation suggested
+  a bigger gap (4.5 points); the test set is the honest number.
+- **More context barely helps:** doubling the input from 256 to 512 tokens doubled the training time
+  and gained 0.6 points on validation, which is within noise. The headline and first paragraph
+  usually give the section away.
+- **No overfitting to validation:** 90.0% on validation, 89.7% on the unseen test set.
+
+![Confusion matrix on the test set](docs/confusion_matrix.png)
+
+Sport (99%) and Web (95%) are recognized almost perfectly: their vocabulary is distinctive.
+The weakest section is Panorama (84%), DER Standard's "miscellaneous" section; it also attracts
+4–6% of the articles from most other sections. Most errors are overlaps a human editor could
+argue about too: Wirtschaft vs. Inland (budget and tax policy), International vs. Panorama
+(crime and accidents abroad). The smallest section, Kultur, still reaches 89%.
+
+| Section | Precision | Recall | F1 |
+| --- | --- | --- | --- |
+| Sport | 0.975 | 0.992 | 0.983 |
+| Web | 0.964 | 0.952 | 0.958 |
+| Wissenschaft | 0.869 | 0.930 | 0.898 |
+| Kultur | 0.906 | 0.889 | 0.897 |
+| Wirtschaft | 0.887 | 0.887 | 0.887 |
+| International | 0.897 | 0.861 | 0.878 |
+| Etat | 0.891 | 0.851 | 0.870 |
+| Inland | 0.832 | 0.873 | 0.852 |
+| Panorama | 0.834 | 0.839 | 0.837 |
 
 ## Data
 
 [10k German News Articles (10kGNAD)](https://huggingface.co/datasets/community-datasets/gnad10):
 10,273 articles from DER Standard, each labeled with one section by the paper's moderators.
 
-| Split      | Articles                                            |
-| ---------- | --------------------------------------------------- |
-| Train      | 8,320                                               |
+| Split | Articles |
+| --- | --- |
+| Train | 8,320 |
 | Validation | 925 (10% of the original training data, stratified) |
-| Test       | 1,028 (used once, at the end)                       |
+| Test | 1,028 (used once, at the end) |
 
-## Tech stack
+Sections: Web · Panorama · International · Wirtschaft · Sport · Inland · Etat · Wissenschaft · Kultur
 
-Python · PyTorch · Hugging Face Transformers & Datasets · scikit-learn · Gradio
+A typical article is 441 tokens long; 42% are longer than DistilBERT's limit of 512 tokens and are cut off.
+
+## Training
+
+| Setting | Value |
+| --- | --- |
+| Base model | `distilbert/distilbert-base-german-cased` (66M parameters) |
+| Epochs | 3, keeping the epoch with the best validation macro F1 |
+| Learning rate | 5e-5, 10% warmup, weight decay 0.01 |
+| Batch size | 16 |
+| Max length | 512 tokens |
+| Hardware | Google Colab, NVIDIA T4, mixed precision (fp16): about 6 minutes |
+
+## Project structure
+
+```
+newsdesk-de/
+├── src/newsdesk/
+│   ├── data.py         load the dataset, split off validation
+│   ├── baseline.py     TF-IDF + logistic regression
+│   ├── tokenize.py     tokenizer and truncation
+│   ├── train.py        fine-tuning with the Hugging Face Trainer
+│   └── evaluate.py     final test evaluation and confusion matrix
+├── scripts/
+│   ├── explore.py      overview of the data
+│   └── token_lengths.py
+├── app.py              Gradio demo
+└── docs/               images for this README
+```
 
 ## Run it
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+.venv\Scripts\activate                 # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-python -m scripts.explore       # overview of the data
+
+python -m scripts.explore              # overview of the data
+python -m src.newsdesk.baseline        # baseline, a few seconds
+python -m src.newsdesk.train --max-length 512   # fine-tuning; use a GPU (e.g. Colab)
+python -m src.newsdesk.evaluate --model-dir models/newsdesk-de --max-length 512
 ```
+
+## Tech stack
+
+Python · PyTorch · Hugging Face Transformers & Datasets · scikit-learn · Gradio · Google Colab
+
+## Limitations
+
+- Trained on one newspaper (DER Standard) from 2015–2016: other outlets, styles or newer topics may work less well.
+- German only.
+- Only the first 512 tokens of an article are read.
+- "Etat" is DER Standard's media section; most other papers don't have it.
 
 ## License
 
