@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Training output: models are uploaded to the Hugging Face Hub, not to Git
+models/
+outputs/
+runs/
+
+# Secrets (Hugging Face token)
+.env
+
+# IDE
+.idea/
+.vscode/
